@@ -23,6 +23,7 @@
 
 ### Changed（成员7 林诗涵）
 
+- `docs/test-report.md`、`docs/data-card.md`：测试基线同步为 `main` `3bb9848` 的 239 passed；数据卡补流程、标注、划分、质量与合规字段。
 - `scripts/setup.ps1`、`scripts/run.ps1`：移除硬编码 `D:\venvs`，支持 `VENV_DIR`，默认 `.venv`，兼容旧路径。
 - `scripts/run.ps1`：增加 `-Source` 取值校验。
 
