@@ -32,7 +32,7 @@
 
 ### 7.2 环境与版本
 
-- 操作系统：Linux（本地/CI）；Windows 已由评审人工验证安装与 mock 启动，preflight 的 SSE 误报已在 Linux 回归测试中覆盖。
+- 操作系统：Linux（本地）；Windows 已由评审人工验证安装与 mock 启动，preflight 的 SSE 误报已在 Linux 回归测试中覆盖。
 - Python 3.14.8；fastapi 0.141.1、starlette 1.3.1、uvicorn 0.44.0、httpx 0.28.1、pytest 9.1.1、numpy 2.5.3。
 - 数据源：mock、file、临时 uvicorn；硬件为 CPU，无 GPU。
 
@@ -44,22 +44,23 @@
 | 集成测试 | API 契约、`/api/source`、`/api/history`、`/api/metrics`、SSE 补发/限流/并发、坏文件容错、preflight | `pytest tests/integration` |
 | 成员回归 | 成员2 跟踪、成员3 座位映射与状态机 | `pytest tests/` |
 | 后端测试 | 成员5 后端服务与 SSE | `pytest backend/tests` |
-| 冒烟 | 真实 uvicorn 启动、三模式基础链路 | `python tests/smoke.py` |
+| 冒烟 | 真实 uvicorn 启动；默认 mock 模式下的 API、SSE 与首页 | `python tests/smoke.py` |
 | 稳定性 | 30 分钟 mock 长跑、内存/版本/SSE 抽检 | `python scripts/test/stability_probe.py --seconds 1800` |
 | 答辩前检查 | 服务、接口、SSE、首页 | `scripts/demo/preflight_check.sh` |
 
 ### 7.4 结果
 
-截至 `main` `2b3150c`（PR #4 合并后）：
+截至 `main` `3bb9848`（PR #5、#10 合并后）：
 
 | 范围 | 数量 | 结果 |
 |---|---:|---|
-| `tests/unit` | 50 | 全部通过 |
+| `tests/unit` | 77 | 全部通过 |
 | `tests/integration` | 21 | 全部通过 |
 | `tests/test_member2_tracking.py` | 3 | 全部通过 |
 | `tests/` 根目录成员3 回归 | 42 | 全部通过 |
+| **`tests/` 小计** | **143** | **全部通过** |
 | `backend/tests` | 96 | 全部通过 |
-| **合计** | **212** | **0 失败** |
+| **合计** | **239** | **0 失败** |
 
 补充结果：
 
@@ -127,7 +128,7 @@
 |---|---|---|
 | 原始视频帧 | 否 | `backend/app/capture.py` 只在内存取帧，不编码、不写文件 |
 | 座位状态快照 | 内存环形缓冲 | `HISTORY_SIZE` 控制，重启即清空 |
-| 视觉状态文件 | 是（file/vision 模式） | `data/state.json`，由视觉进程写出；字段与 `/api/state` 一致，不含原始画面 |
+| 视觉状态文件 | 是（独立视觉进程） | `vision/run_video.py` 写入 `data/state.json`，file 模式后端读取；进程内 vision 默认不写状态文件；不含原始画面 |
 | 运行日志 | 否（默认控制台） | RTSP 凭据统一脱敏为 `rtsp://***@host/path`；重定向到文件由部署方负责 |
 | 离线演示视频 | 是（仅本机） | `demo_tracking.py` 生成，含原始画面，需授权、脱敏、用完删除 |
 
@@ -169,7 +170,7 @@
 
 ### A.1 代码与主线
 
-- [ ] `main` 已包含 PR #4、#8 与成员4 数据 PR，工作树干净
+- [ ] `main` 已包含所有已合并成员 PR，工作树干净
 - [ ] `bash scripts/test/run_all.sh`：`tests/` + `backend/tests/` 全通过，smoke ALL PASS
 - [ ] `BASE=http://127.0.0.1:8000 bash scripts/demo/preflight_check.sh`：6/6 PASS
 - [ ] `docs/test-report.md`、`docs/changelog.md` 的提交号与测试计数已更新
