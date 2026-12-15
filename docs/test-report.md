@@ -1,9 +1,9 @@
 # 测试报告
 
 - 负责人：成员7 林诗涵
-- 执行日期：2026-12-07
-- 基线：`7224608`（main，含 #8）+ `feat/m7-delivery`（P0/P1/P2）
-- 状态：自动化测试、并发限流与 30 分钟稳定性长跑已完成；真机与视觉精度待补
+- 首次执行：2026-12-07；最近复跑：2026-12-15
+- 基线：`3bb9848`（main，含 #5、#10）；历史基线 `7224608`、`2b3150c`
+- 状态：自动化测试 239 passed、并发限流与 30 分钟稳定性长跑已完成；真机与视觉精度待补
 
 ## 1. 执行环境
 
@@ -17,7 +17,9 @@
 | pytest | 9.1.1 |
 | httpx | 0.28.1 |
 | numpy | 2.5.3 |
-| 数据源 | `mock`、`file`、临时 uvicorn |
+| Pillow | 13.0.0 |
+| opencv-python-headless | 4.13.0.92 |
+| 数据源 | `mock`、`file`、临时 uvicorn；数据脚本测试使用临时图片/视频 |
 | 硬件 | CPU，无 GPU |
 
 > <br />
@@ -25,19 +27,22 @@
 ## 2. 结果汇总
 
 ```text
-212 passed
-tests/         116 passed
+239 passed
+tests/         143 passed
 backend/tests/  96 passed
 ```
 
 | 范围 | 数量 | 结果 |
 |---|---:|---|
-| `tests/unit/`（成员7） | 50 | 全部通过 |
+| `tests/unit/`（成员7 + 成员4 数据脚本） | 77 | 全部通过 |
 | `tests/integration/`（成员7） | 21 | 全部通过 |
 | `tests/test_member2_tracking.py` | 3 | 全部通过 |
 | `tests/` 根目录成员3 回归 | 42 | 全部通过 |
+| **`tests/` 小计** | **143** | **全部通过** |
 | `backend/tests/`（成员5） | 96 | 全部通过 |
-| **合计** | **212** | **0 失败** |
+| **合计** | **239** | **0 失败** |
+
+其中成员4 数据脚本新增 27 个用例（`tests/unit/test_dataset_pipeline.py`、`tests/unit/test_panorama_extract.py`）。
 
 测试输出中的 warning 均为依赖库弃用提示（starlette/httpx、websockets），不影响功能。
 
@@ -49,6 +54,11 @@ backend/tests/  96 passed
 | `vision/state_machine.py` | 确认/释放帧数、闪烁不切换、时间戳、置信度归零、未知座位 |
 | `vision/tracker.py` | IoU、ID 稳定、新目标 ID、丢失淘汰、只返回可见轨迹 |
 | `vision/detector.py` | `foot/center` 计算、MockDetector 可复现、YOLO 缺依赖提示 |
+| `scripts/video_extract.py` | 抽帧写入校验、失败退出码 |
+| `scripts/split_dataset.py` | 7:2:1 划分、无交集、重复划分保护、缺失标注失败、比例边界 |
+| `scripts/augment.py` | v2 train 增强、val/test 复制、路径重叠保护、缺失标注失败 |
+| `scripts/check_annotations.py` | 缺失/格式/坐标错误返回非零 |
+| `scripts/extract_panorama.py` | yaw/pitch 透视映射、正负角度、底部裁剪 |
 | `backend/app/snapshot.py` | 统计一致性、未知座位、空布局 |
 | `backend/app/store.py` | 版本号递增、并发 publish 不丢版本 |
 | `backend/app/sources.py` | file 文件不存在/未变化/坏 JSON/错误结构、vision 失败降级 |
@@ -90,6 +100,8 @@ backend/tests/  96 passed
 | `preflight_check.sh` 只看 SSE 前两行，首帧为 `retry:` 时误报 | 跳过 `retry`/`id`/空行/注释，解析第一个完整事件块，并补端到端回归测试 |
 | 主干 `vision` 已依赖 numpy，测试环境未声明 | `tests/requirements-dev.txt` 补 `numpy==2.5.3` |
 | 成员4 数据脚本测试依赖 `PIL` / `cv2` 未声明 | `tests/requirements-dev.txt` 补 `Pillow==13.0.0`、`opencv-python-headless==4.13.0.92`；干净环境可正常收集运行 |
+| 成员4 数据脚本缺少回归测试 | 新增 `tests/unit/test_dataset_pipeline.py`、`test_panorama_extract.py`，覆盖抽帧、划分、增强、校验与全景投影 |
+| 数据脚本 `pitch` 方向与文档相反、负比例可通过 | 统一角度约定；比例分别校验 train/val/test 为有限非负数，并补边界测试 |
 | 测试入口割裂：`unittest discover` 不收集成员7 的 pytest 函数用例 | `scripts/test/run_all.sh` 同时运行 `tests/` 与 `backend/tests/`，运行手册同步更新 |
 
 ## 6. 性能与稳定性（P2）
