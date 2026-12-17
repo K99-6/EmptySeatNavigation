@@ -32,8 +32,8 @@
 
 ### 7.2 环境与版本
 
-- 操作系统：Linux（本地）；Windows 已由评审人工验证安装与 mock 启动，preflight 的 SSE 误报已在 Linux 回归测试中覆盖。
-- Python 3.14.8；fastapi 0.141.1、starlette 1.3.1、uvicorn 0.44.0、httpx 0.28.1、pytest 9.1.1、numpy 2.5.3、Pillow 13.0.0、opencv-python-headless 4.13.0.92。
+- 操作系统：Linux（本地，Python 3.14.8）；Windows（Git Bash，Python 3.14.6）已完成自动化回归，preflight 的 SSE 误报已在 Linux 回归测试中覆盖。
+- Linux 依赖版本：fastapi 0.141.1、starlette 1.3.1、uvicorn 0.44.0、httpx 0.28.1、pytest 9.1.1、numpy 2.5.3、Pillow 13.0.0、opencv-python-headless 4.13.0.92。
 - 数据源：mock、file、临时 uvicorn；硬件为 CPU，无 GPU。
 
 ### 7.3 测试方法
@@ -67,6 +67,7 @@
 补充结果：
 
 - 冒烟：ALL PASS；答辩前检查：6/6 PASS。
+- Windows（Git Bash，Python 3.14.6）：`bash scripts/test/run_all.sh` 共 238 passed、1 skipped（`tests/` 142 passed、1 skipped；`backend/tests/` 96 passed），smoke ALL PASS；跳过的是 Windows 下的 Bash preflight 平台用例。
 - 短时延迟（mock、本机回环、`PUSH_INTERVAL=0.2`）：端到端 p50 0.4 ms / p95 0.6 ms，服务端发布延迟 p95 0.244 ms。
 - 30 分钟长跑（mock、`PUSH_INTERVAL=0.5`，基线 `5b92335`）：RSS 51.1 → 57.3 MB，后 18 分钟仅 +0.6 MB；版本单调、0 degraded、SSE 与断线重连抽检 30/30 通过。
 
@@ -75,7 +76,7 @@
 - 真实食堂画面下的检测精度、YOLO mAP / MOTA、遮挡场景。
 - 真实 4 路 vision 并发的 CPU/GPU/延迟。
 - 数据脚本（抽帧、划分、增强、全景投影）仅在合成/样例素材上验证，未跑真实采集视频。
-- Windows 自动化测试（目前仅人工实跑）。
+- Windows 下 preflight 的自动化用例按平台跳过；当前仓库未配置 CI。
 - 前端页面视觉与交互（由成员6 人工走查）。
 
 ### 7.6 结论
@@ -99,6 +100,14 @@
 - Linux/macOS：`scripts/setup.sh` → `scripts/run.sh`。
 - Windows：`scripts/setup.ps1` → `scripts/run.ps1`，支持 `-Source` 与 `VENV_DIR`。
 - 启动后访问 `http://127.0.0.1:8000/`；接口文档 `/docs`，健康检查 `/api/health`。
+
+当前 `scripts/run.ps1` 与 `scripts/run.sh` 均固定监听 `127.0.0.1`，仅设置 `HOST=0.0.0.0` 不会改变脚本行为。手机同网段演示时，在项目根目录、已配置 Python 环境的终端中显式启动：
+
+```bash
+python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+手机访问 `http://<电脑内网IP>:8000/`。仅限受控内网演示，不要直接暴露到公网；防火墙仅按需放行本次演示。
 
 ### 8.3 部署验证
 
@@ -158,7 +167,7 @@
 3. 域差异：公开数据集与真实食堂在光照、机位、桌椅布局上存在差异。
 4. 单摄像头、单机：当前以单路视频和本机部署为主，未验证多摄像头拼接与跨机扩展。
 5. 长跑范围有限：30 分钟长跑在 mock + 本机回环完成，未覆盖真实 YOLO/OpenCV 长时间内存。
-6. 工程边界：无鉴权、CORS 为 `*`；Windows 目前只有人工验证，没有自动化测试。
+6. 工程边界：无鉴权、CORS 为 `*`；Windows 已有自动化回归，但上述 preflight 平台用例跳过，未配置 CI。
 7. 前端视觉：页面视觉与交互由成员6 人工走查，自动化只覆盖静态资源可访问。
 
 ### 10.2 改进方向
@@ -166,14 +175,14 @@
 - 精度：补充真实食堂标注数据，按场景分层评估；引入头肩检测或人体关键点，降低遮挡影响。
 - 多路：增加多摄像头标定与区域合并，评估边缘设备部署与推理加速。
 - 稳定性：在答辩机器上做真实 vision 长跑与 4 路并发，记录 CPU/GPU/延迟与内存曲线。
-- 工程化：增加鉴权、CORS 白名单、结构化日志与指标告警；补 Windows 自动化测试。
+- 工程化：增加鉴权、CORS 白名单、结构化日志与指标告警；补 Windows preflight 自动化与 CI。
 - 数据闭环：用误检/漏检样本做主动学习，持续更新数据集与座位布局。
 
 ## 附录 A 最终验收清单（答辩前）
 
 ### A.1 代码与主线
 
-- [ ] `main` 已包含已合并成员 PR（#4/#5/#8/#10/#13），工作树干净
+- [ ] `main` 已包含所有已合并成员 PR，工作树干净
 - [ ] `bash scripts/test/run_all.sh`：`tests/` + `backend/tests/` 全通过，smoke ALL PASS
 - [ ] `BASE=http://127.0.0.1:8000 bash scripts/demo/preflight_check.sh`：6/6 PASS
 - [ ] `docs/test-report.md`、`docs/changelog.md` 的提交号与测试计数已更新
@@ -182,7 +191,7 @@
 
 - [ ] `SEAT_SOURCE=mock` 可启动，断网/无摄像头时可切换
 - [ ] 真实摄像头或假 RTSP 至少有一种可用；`/api/source` 的 `simulated=false`（检测器为 mock 时为 `true`，演示时需说明）
-- [ ] 浏览器打开首页正常，座位图随 SSE 刷新；手机同网段可访问（需 `HOST=0.0.0.0`）
+- [ ] 浏览器打开首页正常，座位图随 SSE 刷新；需要手机同网段访问时，按 8.2 的说明使用 `--host 0.0.0.0` 启动，并仅在受控内网演示
 - [ ] 大屏全屏（F）、分辨率与字体已确认
 
 ### A.3 材料
