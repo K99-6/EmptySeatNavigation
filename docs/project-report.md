@@ -13,7 +13,7 @@
 | 2 需求与“空位”定义 | 功能/非功能需求、占座规则 | 成员1 | 待填 |
 | 3 系统架构 | 采集→检测→跟踪→映射→防抖→API→前端 | 成员1 | 已有 `docs/architecture.md` |
 | 4 视觉算法 | 检测、跟踪、座位映射、状态机 | 成员2/3 | 待填 |
-| 5 数据与标定 | 数据集、标注、座位布局 | 成员4 | 模板待成员4 填（`docs/data-card.md`） |
+| 5 数据与标定 | 数据集、标注、座位布局 | 成员4 | 草稿已建（`docs/data-card.md`），现场/审批/许可证待成员4 确认 |
 | 6 后端与前端 | 数据契约、SSE、座位图、大屏 | 成员5/6 | 待填 |
 | 7 测试与评估 | 测试方法、用例、结果、指标 | 成员7 林诗涵 | 已起草（见下文 + `docs/test-report.md`） |
 | 8 部署与运维 | 三种模式、环境、故障处理 | 成员7 林诗涵 | 已起草（见下文 + `docs/deployment.md`） |
@@ -33,14 +33,14 @@
 ### 7.2 环境与版本
 
 - 操作系统：Linux（本地）；Windows 已由评审人工验证安装与 mock 启动，preflight 的 SSE 误报已在 Linux 回归测试中覆盖。
-- Python 3.14.8；fastapi 0.141.1、starlette 1.3.1、uvicorn 0.44.0、httpx 0.28.1、pytest 9.1.1、numpy 2.5.3。
+- Python 3.14.8；fastapi 0.141.1、starlette 1.3.1、uvicorn 0.44.0、httpx 0.28.1、pytest 9.1.1、numpy 2.5.3、Pillow 13.0.0、opencv-python-headless 4.13.0.92。
 - 数据源：mock、file、临时 uvicorn；硬件为 CPU，无 GPU。
 
 ### 7.3 测试方法
 
 | 层次 | 内容 | 入口 |
 |---|---|---|
-| 单元测试 | 座位映射、状态机、跟踪器、快照、数据源、脱敏与数据校验 | `pytest tests/unit` |
+| 单元测试 | 座位映射、状态机、跟踪器、快照、数据源、脱敏、数据校验与数据脚本（抽帧/划分/增强/标注校验/全景投影） | `pytest tests/unit` |
 | 集成测试 | API 契约、`/api/source`、`/api/history`、`/api/metrics`、SSE 补发/限流/并发、坏文件容错、preflight | `pytest tests/integration` |
 | 成员回归 | 成员2 跟踪、成员3 座位映射与状态机 | `pytest tests/` |
 | 后端测试 | 成员5 后端服务与 SSE | `pytest backend/tests` |
@@ -50,7 +50,7 @@
 
 ### 7.4 结果
 
-截至 `main` `3bb9848`（PR #5、#10 合并后）：
+截至 `main` `1690955`（PR #5、#10、#13 合并后；#13 仅文档同步，测试计数不变）：
 
 | 范围 | 数量 | 结果 |
 |---|---:|---|
@@ -62,6 +62,8 @@
 | `backend/tests` | 96 | 全部通过 |
 | **合计** | **239** | **0 失败** |
 
+其中成员4 数据脚本新增 27 个用例（`tests/unit/test_dataset_pipeline.py`、`tests/unit/test_panorama_extract.py`）。
+
 补充结果：
 
 - 冒烟：ALL PASS；答辩前检查：6/6 PASS。
@@ -72,6 +74,7 @@
 
 - 真实食堂画面下的检测精度、YOLO mAP / MOTA、遮挡场景。
 - 真实 4 路 vision 并发的 CPU/GPU/延迟。
+- 数据脚本（抽帧、划分、增强、全景投影）仅在合成/样例素材上验证，未跑真实采集视频。
 - Windows 自动化测试（目前仅人工实跑）。
 - 前端页面视觉与交互（由成员6 人工走查）。
 
@@ -120,7 +123,7 @@
 
 ### 9.1 数据流与最小化
 
-摄像头画面只在后端进程内存中解码与推理，输出“某座位是否有人”的布尔状态与统计；不保存原始视频、不提取人脸特征、不做身份识别。`personId` 仅用于调试跟踪，不作为身份标识。
+摄像头画面只在本机进程内存中解码与推理（独立 vision 进程或后端进程内），输出“某座位是否有人”的布尔状态与统计；不保存原始视频、不提取人脸特征、不做身份识别。`personId` 仅用于调试跟踪，不作为身份标识。
 
 ### 9.2 数据清单
 
@@ -130,7 +133,7 @@
 | 座位状态快照 | 内存环形缓冲 | `HISTORY_SIZE` 控制，重启即清空 |
 | 视觉状态文件 | 是（独立视觉进程） | `vision/run_video.py` 写入 `data/state.json`，file 模式后端读取；进程内 vision 默认不写状态文件；不含原始画面 |
 | 运行日志 | 否（默认控制台） | RTSP 凭据统一脱敏为 `rtsp://***@host/path`；重定向到文件由部署方负责 |
-| 离线演示视频 | 是（仅本机） | `demo_tracking.py` 生成，含原始画面，需授权、脱敏、用完删除 |
+| 离线演示视频 | 是（仅本机） | `vision/demo_tracking.py` 生成，含原始画面，需授权、脱敏、用完删除 |
 
 ### 9.3 合规措施
 
@@ -170,7 +173,7 @@
 
 ### A.1 代码与主线
 
-- [ ] `main` 已包含所有已合并成员 PR，工作树干净
+- [ ] `main` 已包含已合并成员 PR（#4/#5/#8/#10/#13），工作树干净
 - [ ] `bash scripts/test/run_all.sh`：`tests/` + `backend/tests/` 全通过，smoke ALL PASS
 - [ ] `BASE=http://127.0.0.1:8000 bash scripts/demo/preflight_check.sh`：6/6 PASS
 - [ ] `docs/test-report.md`、`docs/changelog.md` 的提交号与测试计数已更新
@@ -178,8 +181,8 @@
 ### A.2 演示环境
 
 - [ ] `SEAT_SOURCE=mock` 可启动，断网/无摄像头时可切换
-- [ ] 真实摄像头或假 RTSP 至少有一种可用，`/api/source` 显示 `simulated=false`
-- [ ] 浏览器打开首页正常，座位图随 SSE 刷新；手机同网段可访问
+- [ ] 真实摄像头或假 RTSP 至少有一种可用；`/api/source` 的 `simulated=false`（检测器为 mock 时为 `true`，演示时需说明）
+- [ ] 浏览器打开首页正常，座位图随 SSE 刷新；手机同网段可访问（需 `HOST=0.0.0.0`）
 - [ ] 大屏全屏（F）、分辨率与字体已确认
 
 ### A.3 材料
